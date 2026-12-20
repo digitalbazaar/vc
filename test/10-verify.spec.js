@@ -308,6 +308,29 @@ for(const [version, mockCredential] of versionedCredentials) {
             credential.validFrom
           );
         });
+        it('should reject issuance when "validFrom" is after "validUntil"',
+          async () => {
+            const credential = mockCredential();
+            credential.validFrom = '2025-01-01T11:01:00-01:00';
+            credential.validUntil = '2025-01-01T12:00:00Z';
+            let error;
+            try {
+              await vc.issue({credential, suite, documentLoader});
+            } catch(e) {
+              error = e;
+            }
+            should.exist(error);
+            error.message.should.equal(
+              '"validFrom" must not be after "validUntil".');
+          });
+        it('should issue with equal validity dates in different time zones',
+          async () => {
+            const credential = mockCredential();
+            credential.validFrom = '2025-01-01T13:00:00.12340+01:00';
+            credential.validUntil = '2025-01-01T12:00:00.1234Z';
+            const issued = await vc.issue({credential, suite, documentLoader});
+            issued.should.have.property('proof');
+          });
         it('should issue both "validFrom" and "validUntil"', async () => {
           const credential = mockCredential();
           credential.issuer = 'did:example:12345';
@@ -1113,6 +1136,24 @@ for(const [version, mockCredential] of versionedCredentials) {
         });
       }
       if(version === 2.0) {
+        it('should reject reversed dates within the same millisecond', () => {
+          const credential = mockCredential();
+          credential.validFrom = '2025-01-01T12:00:00.0002Z';
+          credential.validUntil = '2025-01-01T12:00:00.0001Z';
+          const now = '2025-01-01T12:00:00Z';
+          chai.expect(() => vc._checkCredential({credential, now}))
+            .to.throw('"validFrom" must not be after "validUntil".');
+        });
+        it('should reject reversed validity dates within the clock skew',
+          () => {
+            const credential = mockCredential();
+            credential.validFrom = '2025-01-01T12:01:00Z';
+            credential.validUntil = '2025-01-01T12:00:00Z';
+            const now = '2025-01-01T12:00:30Z';
+            chai.expect(() => vc._checkCredential({
+              credential, now, maxClockSkew: 300
+            })).to.throw('"validFrom" must not be after "validUntil".');
+          });
         it('should reject "validFrom" in the future', () => {
           const credential = mockCredential();
           credential.issuer = 'did:example:12345';
