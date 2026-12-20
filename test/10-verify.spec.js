@@ -993,6 +993,47 @@ for(const [version, mockCredential] of versionedCredentials) {
       });
 
     describe('_checkCredential', () => {
+      if(version === 2.0) {
+        for(const prop of ['validFrom', 'validUntil']) {
+          it(`should reject an empty "${prop}"`, () => {
+            const credential = mockCredential();
+            credential[prop] = '';
+            chai.expect(() => vc._checkCredential({credential}))
+              .to.throw(`"${prop}" must be a valid date`);
+          });
+          for(const mode of ['issue', 'verify']) {
+            it(`should reject "${prop}" without a time zone in ${mode} mode`,
+              () => {
+                const credential = mockCredential();
+                credential[prop] = '2025-01-01T12:00:00';
+                const now = '2025-01-01T12:00:00Z';
+                chai.expect(() => vc._checkCredential({credential, mode, now}))
+                  .to.throw(`"${prop}" must be a valid date`);
+              });
+          }
+        }
+        it('should accept validity dates with explicit offsets', () => {
+          const credential = mockCredential();
+          credential.validFrom = '2025-01-01T17:30:00+05:30';
+          credential.validUntil = '2025-01-01T07:01:00-05:00';
+          const now = '2025-01-01T12:00:30Z';
+          vc._checkCredential({credential, now});
+        });
+        it('should reject an offset beyond 14 hours', () => {
+          const credential = mockCredential();
+          credential.validFrom = '2025-01-01T12:00:00+14:01';
+          chai.expect(() => vc._checkCredential({credential, mode: 'issue'}))
+            .to.throw('"validFrom" must be a valid date');
+        });
+      }
+      if(version === 1.0) {
+        it('should still accept dates without a time zone', () => {
+          const credential = mockCredential();
+          credential.issuanceDate = '2025-01-01T12:00:00';
+          credential.expirationDate = '2025-01-03T12:00:00';
+          vc._checkCredential({credential, now: '2025-01-02T12:00:00Z'});
+        });
+      }
       it('should reject a credentialSubject.id that is not a URI', () => {
         const credential = mockCredential();
         credential.issuer = 'http://example.edu/credentials/58473';
