@@ -407,6 +407,26 @@ for(const [version, mockCredential] of versionedCredentials) {
         result.verified.should.be.true;
       });
 
+      it('should verify at the exact start of validity with zero clock skew',
+        async () => {
+          const credential = mockCredential();
+          const now = '2025-01-01T00:00:00Z';
+          const start = version === 1.0 ? 'issuanceDate' : 'validFrom';
+          credential[start] = now;
+          const verifiableCredential = await vc.issue({
+            credential, suite, documentLoader
+          });
+          const result = await vc.verifyCredential({
+            credential: verifiableCredential,
+            controller: assertionController,
+            suite, documentLoader, now, maxClockSkew: 0
+          });
+          if(result.error) {
+            throw result.error;
+          }
+          result.verified.should.be.true;
+        });
+
       it('should verify an ECDSA-SD derived vc', async () => {
         const {
           createDiscloseCryptosuite,
