@@ -1010,6 +1010,42 @@ for(const [version, mockCredential] of versionedCredentials) {
           .contain('"credentialSubject.id" must be a URI');
       });
 
+      describe('calendar dates', () => {
+        const [start, end] = version === 1.0 ?
+          ['issuanceDate', 'expirationDate'] : ['validFrom', 'validUntil'];
+
+        for(const mode of ['issue', 'verify']) {
+          for(const [prop, date] of [
+            [start, '2026-02-29'],
+            [end, '2026-04-31']
+          ]) {
+            it(`should reject ${date} for "${prop}" in ${mode} mode`, () => {
+              const credential = mockCredential();
+              credential[prop] = `${date}T00:00:00Z`;
+              const now = '2026-04-01T00:00:00Z';
+              chai.expect(() => vc._checkCredential({credential, now, mode}))
+                .to.throw(`"${prop}" must be a valid date`);
+            });
+          }
+        }
+
+        it('should reject February 29 in 1900', () => {
+          const credential = mockCredential();
+          credential[start] = '1900-02-29T00:00:00Z';
+          chai.expect(() => vc._checkCredential({credential, mode: 'issue'}))
+            .to.throw(`"${start}" must be a valid date`);
+        });
+
+        it('should accept leap days and valid month ends', () => {
+          for(const date of ['2000-02-29', '2024-02-29', '2026-04-30',
+            '2026-05-31']) {
+            const credential = mockCredential();
+            credential[start] = `${date}T23:30:00-05:00`;
+            vc._checkCredential({credential, mode: 'issue'});
+          }
+        });
+      });
+
       it('should reject an issuer that is not a URI', () => {
         const credential = mockCredential();
         credential.issuer = '12345';
